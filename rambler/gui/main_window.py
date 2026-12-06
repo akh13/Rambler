@@ -405,6 +405,8 @@ class MainWindow(QMainWindow):
 
     def _poll_drives(self):
         self._poll_recorders()
+        if not self.busy():
+            self._fresh_tags()
         now = self._availability()
         if now == self._last_avail:
             return
@@ -1222,7 +1224,23 @@ class MainWindow(QMainWindow):
 
 
     # ================================================================ tags
+    def _tags_stamp(self) -> float:
+        from ..tags import FILE
+        best = 0.0
+        for root in self.cfg.transcript_roots():
+            try:
+                best = max(best, (root / FILE).stat().st_mtime)
+            except OSError:
+                pass
+        return best
+
+    def _fresh_tags(self):
+        """Pick up tag edits made on disk (another machine, a script) before changing anything."""
+        if self.cfg.transcript_roots() and self._tags_stamp() != getattr(self, "_tags_seen", None):
+            self._load_tags()
+
     def _load_tags(self):
+        self._tags_seen = self._tags_stamp()
         self.tags = TagStore.load(self.cfg)
         self.model.set_tags(self.tags)
         self._refresh_tag_filter()
@@ -1234,6 +1252,7 @@ class MainWindow(QMainWindow):
         except (OSError, RuntimeError) as e:
             QMessageBox.warning(self, APP_NAME, f"Couldn't save tags:\n{e}")
             return False
+        self._tags_seen = self._tags_stamp()
         self.model.set_tags(self.tags)
         self._refresh_tag_filter()
         self.proxy.invalidateFilter()
@@ -1281,6 +1300,7 @@ class MainWindow(QMainWindow):
         menu.addAction("Manage tags…", self.manage_tags)
 
     def _tag(self, rels, tag, on):
+        self._fresh_tags()
         self.tags.assign(rels, tag, on)
         self._save_tags()
 
@@ -1288,6 +1308,7 @@ class MainWindow(QMainWindow):
         name, ok = QInputDialog.getText(self, "New tag", "Tag name (e.g. Work, Personal):")
         if not ok or not name.strip():
             return
+        self._fresh_tags()
         tag = self.tags.create(name)
         if rels:
             self.tags.assign(rels, tag, True)
@@ -1295,6 +1316,7 @@ class MainWindow(QMainWindow):
 
     def manage_tags(self):
         from .tag_dialog import TagDialog
+        self._fresh_tags()
         dlg = TagDialog(self.tags, self)
         if dlg.exec() == QDialog.Accepted:
             self.tags = dlg.result_store

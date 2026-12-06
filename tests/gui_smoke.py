@@ -326,6 +326,17 @@ app.processEvents()
 td.grab().save(str(out_dir / "rambler-10-tagdialog.png"))
 assert td.list.count() == 2
 td.close()
+# tags written behind Rambler's back (another machine, a script) are picked up, not overwritten
+import json as _json  # noqa: E402
+data = _json.loads((T1 / FILE).read_text())
+data["tags"]["Call"] = "#ec4899"
+data["recordings"]["261114_0002.wav"] = ["Call"]
+for root in (T1, T2):
+    (root / FILE).write_text(_json.dumps(data))
+    os.utime(root / FILE, (time.time() + 10, time.time() + 10))
+w._tag(["261115_0001.wav"], "Personal", True)
+assert w.tags.of("261114_0002.wav") == ["Call"] and "Personal" in w.tags.of("261115_0001.wav")
+assert _json.loads((T2 / FILE).read_text())["recordings"]["261114_0002.wav"] == ["Call"]
 print("groups and tags ok")
 
 # ---- card plugged in before the library drives: wait, then import once a drive shows up
