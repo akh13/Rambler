@@ -588,3 +588,19 @@ def test_tag_store(env):
     _now = _t.time() + 5
     os.utime(t2 / FILE, (_now, _now))
     assert TagStore.load(cfg).names() == ["Later"]
+
+
+def test_library_drive_devices(tmp_path, monkeypatch):
+    from rambler import recorders as R
+    from rambler.config import Config
+    monkeypatch.setenv("USER", "me")
+    cfg = Config(audio_dirs=["/media/me/Artwork/Recordings", "/media/me/TOSHIBA EXT/Recordings", str(tmp_path)],
+                 transcript_dirs=["/run/media/me/Spare/T"])
+    labels = {"/dev/sdb1": "Artwork", "/dev/sdd1": "TOSHIBA EXT", "/dev/sdc1": "X8", "/dev/sde1": "Spare",
+              "/dev/sdf1": "Other"}
+    mi = "36 1 8:17 / /media/me/Artwork rw - ext4 /dev/sdb1 rw\n"
+    got = dict(R.library_drive_devices(cfg, mi, labels))
+    # Artwork is already mounted, X8/Other aren't library drives
+    assert got == {"/dev/sdd1": "TOSHIBA EXT", "/dev/sde1": "Spare"}
+    assert R._drive_label(Path("/media/me/TOSHIBA EXT/Recordings")) == "TOSHIBA EXT"
+    assert R._drive_label(Path("/home/me/Recordings")) is None

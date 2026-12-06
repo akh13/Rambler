@@ -111,6 +111,10 @@ class SettingsDialog(QDialog):
                                 "to the first connected one, then synced to the rest.", cfg.transcript_dirs)
         fl.addWidget(self.audio)
         fl.addWidget(self.trans)
+        self.mount_lib = QCheckBox("Mount these drives when they're plugged in, so you don't have to open them "
+                                   "in Files first")
+        self.mount_lib.setChecked(cfg.mount_library_drives)
+        fl.addWidget(self.mount_lib)
         tabs.addTab(fw, "Folders")
 
         # Transcription
@@ -572,6 +576,8 @@ class SettingsDialog(QDialog):
         if hasattr(self, "rec_data"):
             self._rec_store()
             c.recorders = [dict(d) for d in self.rec_data]
+        if hasattr(self, "mount_lib"):
+            c.mount_library_drives = self.mount_lib.isChecked()
         if hasattr(self, "new_cards"):
             c.mount_new_cards = self.new_cards.isChecked()
         if hasattr(self, "autostart"):

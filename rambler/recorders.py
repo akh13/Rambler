@@ -357,8 +357,41 @@ def unmounted_devices(rec: Recorder, mountinfo: str | None = None, labels: dict 
     return sorted(d for d in devs if d not in mounted)
 
 
+def _drive_label(path: Path) -> str | None:
+    """'/media/me/TOSHIBA EXT/Recordings' -> 'TOSHIBA EXT' (where udisks mounts a drive by its label)."""
+    parts = path.parts
+    user = os.environ.get("USER") or Path.home().name
+    for base in (("/", "media", user), ("/", "run", "media", user)):
+        if parts[:len(base)] == base and len(parts) > len(base):
+            return parts[len(base)]
+    if parts[:2] == ("/", "media") and len(parts) > 2:   # Debian-style /media/<label>
+        return parts[2]
+    return None
+
+
+def library_drive_devices(cfg: Config, mountinfo: str | None = None,
+                          labels: dict | None = None) -> list[tuple[str, str]]:
+    """Plugged-in but unmounted drives that a configured recording/transcript folder lives on."""
+    labels = _disk_links("by-label") if labels is None else labels
+    if mountinfo is None:
+        try:
+            mountinfo = Path("/proc/self/mountinfo").read_text()
+        except OSError:
+            return []
+    mounted = _mounted_sources(mountinfo)
+    want = set()
+    for d in cfg.audio_dirs + cfg.transcript_dirs:
+        p = Config.expand(d)
+        if not p.is_dir():
+            lab = _drive_label(p)
+            if lab:
+                want.add(lab)
+    return [(dev, lab) for dev, lab in labels.items() if lab in want and dev not in mounted]
+
+
 def automount(cfg: Config, log: Callable[[str], None]) -> list[str]:
-    """Mount any connected-but-unmounted recorder card through udisks (no root needed). Returns devices mounted."""
+    """Mount connected-but-unmounted recorder cards and library drives through udisks (no root needed).
+    Returns the devices mounted."""
     for dev in list(_no_automount):
         if not os.path.exists(dev):
             _no_automount.discard(dev)
@@ -369,6 +402,8 @@ def automount(cfg: Config, log: Callable[[str], None]) -> list[str]:
     for rec in recorders(cfg):
         if rec.enabled and rec.auto_mount:
             todo += [(dev, rec.name) for dev in unmounted_devices(rec)]
+    if cfg.mount_library_drives:
+        todo += library_drive_devices(cfg)
     if cfg.mount_new_cards:
         # cards nobody has set up yet, but whose label says "recorder" (X8, H6_SD, DR-05X, ...)
         ignored = {x.lower() for x in cfg.ignored_cards}

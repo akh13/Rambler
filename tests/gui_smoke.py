@@ -327,4 +327,27 @@ td.grab().save(str(out_dir / "rambler-10-tagdialog.png"))
 assert td.list.count() == 2
 td.close()
 print("groups and tags ok")
+
+# ---- card plugged in before the library drives: wait, then import once a drive shows up
+R.list_mounts = lambda: []
+w._poll_drives()
+wait_idle()
+tone(card / "SOUND" / "261206_0001.wav", 5)
+A.rename(A.with_name("Recordings.away"))
+B.rename(B.with_name("Recordings.away"))
+R.list_mounts = lambda: [R.Mount(card, "/dev/sdy1", "1234-ABCD", "X8", "exfat")]
+w._poll_drives()
+wait_idle()
+assert w._rec_state["TASCAM X8"][0] == "waiting", w._rec_state
+assert any("waiting for your drives" in c for c in chip_texts())
+A.with_name("Recordings.away").rename(A)
+B.with_name("Recordings.away").rename(B)
+w._poll_drives()
+for _ in range(8):
+    wait_idle()
+    w._poll_drives()
+assert (A / "2026" / "261206_0001.wav").exists() and (T1 / "2026" / "261206_0001.srt").exists(), \
+    w.logview.toPlainText()[-2000:]
+assert w._rec_state["TASCAM X8"][0] == "done", w._rec_state
+print("card before drives ok")
 w.close()

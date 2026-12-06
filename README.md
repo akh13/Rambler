@@ -127,6 +127,11 @@ they're included when transcripts are sent to Open WebUI.
 
 ![Tags and grouped takes](docs/tags.png)
 
+If the card shows up before the drives your recordings go to, Rambler waits for them (the chip says
+*waiting for your drives*) and imports as soon as one appears. Drives that hold one of your folders are
+mounted for you when they're plugged in, so you don't need to open them in Files first (Settings → Folders
+to turn that off).
+
 Cards whose label can only be a recorder's (`X8`, `H6_SD`, `DR-05X`...) are mounted for you even on desktops
 that don't automount. Anything else that shows up as a USB drive can be added by hand in Settings →
 Recorders → *Add from connected card*.

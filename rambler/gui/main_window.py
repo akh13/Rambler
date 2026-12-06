@@ -385,6 +385,7 @@ class MainWindow(QMainWindow):
             "importing": (" · working…", busy + " font-weight: 600;"),
             "done": (" · ✓ safe to switch back", ok_),
             "error": (" · problem, see Log", err),
+            "waiting": (" · waiting for your drives", busy),
         }
         for rec in R.recorders(self.cfg):
             if not rec.enabled:
@@ -395,7 +396,8 @@ class MainWindow(QMainWindow):
             tips = {"absent": f"Not connected. Plug it in and switch it to card reader mode "
                               f"(looking for a card labelled '{rec.label}').",
                     "connected": "Card detected.", "importing": "Importing, transcribing and syncing.",
-                    "done": "Finished and unmounted.", "error": "Something went wrong."}
+                    "done": "Finished and unmounted.", "error": "Something went wrong.",
+                    "waiting": "Plug in or open a drive with your recording folder; the import starts by itself."}
             lab.setToolTip(tips[state] + (f"\n{detail}" if detail else ""))
             lab.setStyleSheet("padding: 2px 8px; border-radius: 9px; " + style)
             self.drive_bar.addWidget(lab)
@@ -407,6 +409,13 @@ class MainWindow(QMainWindow):
         if now == self._last_avail:
             return
         appeared = any(n and not o for n, o in zip(now, self._last_avail)) if len(now) == len(self._last_avail) else True
+        if appeared:
+            # a card whose import failed (no drive to import into, drive full...) gets another go
+            for rec in R.recorders(self.cfg):
+                if self._rec_state.get(rec.name, ("",))[0] == "error":
+                    self._handled_recorders = {k for k in self._handled_recorders
+                                               if not k.startswith(rec.name + "|")}
+                    self._set_rec_state(rec.name, "connected")
         self._refresh_drive_bar()
         if self.busy():
             return
@@ -433,7 +442,7 @@ class MainWindow(QMainWindow):
             state = self._rec_state.get(rec.name, ("absent", ""))[0]
             m = seen.get(rec.name)
             if m is None:
-                if state in ("connected", "error"):
+                if state in ("connected", "error", "waiting"):
                     self._set_rec_state(rec.name, "absent")
                 elif state == "done":
                     self._rec_unplugged.add(rec.name)    # keep the "safe to switch back" chip until next time
@@ -452,6 +461,13 @@ class MainWindow(QMainWindow):
         for r, m in conns:
             key = f"{r.name}|{m.source}|{m.target}"
             if key in self._handled_recorders or not r.auto_import:
+                continue
+            if not self.cfg.audio_roots():
+                # the card beat the library drives; hold it until one of them shows up
+                if self._rec_state.get(r.name, ("",))[0] != "waiting":
+                    self.log(f"{r.name} connected at {m.target}; waiting for a recording folder to be connected "
+                             "before importing.")
+                    self._set_rec_state(r.name, "waiting", str(m.target))
                 continue
             if self.busy():
                 return          # try again on the next poll

@@ -69,6 +69,7 @@ class Config:
     start_minimized: bool = False
     ignored_cards: list[str] = field(default_factory=list)   # volume labels/UUIDs never to offer importing from
     mount_new_cards: bool = True         # mount unopened cards whose label says recorder (X8, H6_SD, DR-05X...)
+    mount_library_drives: bool = True    # mount plugged-in drives that hold a configured folder (/media/<you>/<label>/...)
 
     theme: str = "system"                # system | light | dark
     group_takes: bool = True             # nest multitrack tracks under the take's mix in the library
